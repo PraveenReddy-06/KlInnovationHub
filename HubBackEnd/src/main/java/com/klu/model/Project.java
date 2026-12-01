@@ -65,6 +65,20 @@ public class Project {
     private String tech3;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "enum('PENDING_REVIEW','APPROVED','REJECTED') default 'APPROVED'")
+    @Column(nullable = false, columnDefinition = "enum('PENDING_REVIEW','APPROVED','REJECTED','RESUBMIT') default 'APPROVED'")
     private ProjectStatus status;
+
+    @JsonIgnore
+    @lombok.ToString.Exclude
+    @lombok.EqualsAndHashCode.Exclude
+    @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ProjectReview> reviews;
+
+    private Integer assignedReviewerId;
+
+    @Column(length = 250)
+    private String revisionFeedback;
+
+    private java.time.LocalDateTime changesRequestedAt;
+    private java.time.LocalDateTime resubmittedAt;
 }

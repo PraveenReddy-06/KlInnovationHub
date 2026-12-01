@@ -13,6 +13,13 @@ import com.klu.model.ProjectStatus;
 
 @Repository
 public interface GroupProjectRepo extends JpaRepository<GroupProject,Integer>{
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from GroupProject p where p.groupProjectId = :id")
+    java.util.Optional<GroupProject> findLockedById(@Param("id") Integer id);
+
+    @Query("select p from GroupProject p where (p.status = com.klu.model.ProjectStatus.PENDING_REVIEW and (p.assignedReviewerId is null or p.assignedReviewerId = :reviewerId)) or (p.status = com.klu.model.ProjectStatus.RESUBMIT and p.assignedReviewerId = :reviewerId)")
+    List<GroupProject> findReviewQueue(@Param("reviewerId") Integer reviewerId);
+
 
     List<GroupProject> findTop5ByOrderByGroupProjectIdDesc();
 

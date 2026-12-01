@@ -26,6 +26,7 @@ import com.klu.repository.GroupProjectRepo;
 import com.klu.repository.ProjectRepo;
 import com.klu.repository.ProjectReviewRepo;
 import com.klu.repository.StudentRepo;
+import com.klu.service.ActivityService;
 import com.klu.service.CurrentReviewerService;
 import com.klu.service.NotificationService;
 import com.klu.service.ReviewerReviewService;
@@ -50,6 +51,9 @@ public class ReviewerReviewImple implements ReviewerReviewService {
 
     @Autowired
     private NotificationService notificationService;
+
+    @Autowired
+    private ActivityService activityService;
 
     @Autowired
     private JavaMailSender sender;
@@ -109,45 +113,87 @@ public class ReviewerReviewImple implements ReviewerReviewService {
         return reviewGroupProject(groupProjectId, ProjectStatus.REJECTED, feedback.trim());
     }
 
+    @Override
+    @Transactional
+    public String requestProjectChanges(Integer projectId, ReviewFeedbackDto request) {
+        return reviewProject(projectId, ProjectStatus.RESUBMIT, requiredFeedback(request));
+    }
+
+    @Override
+    @Transactional
+    public String requestGroupProjectChanges(Integer groupProjectId, ReviewFeedbackDto request) {
+        return reviewGroupProject(groupProjectId, ProjectStatus.RESUBMIT, requiredFeedback(request));
+    }
+
+    private String requiredFeedback(ReviewFeedbackDto request) {
+        String feedback = request == null ? null : request.getFeedback();
+        if (feedback == null || feedback.isBlank() || feedback.trim().length() > 250) {
+            throw new IllegalArgumentException("Feedback between 1 and 250 characters is required");
+        }
+        return feedback.trim();
+    }
+
+    private Reviewer ensureAssignedReviewer(Integer assignedReviewerId) {
+        Reviewer reviewer = currentReviewer.getCurrentReviewer();
+        if (assignedReviewerId != null && !assignedReviewerId.equals(reviewer.getReviewerId())) {
+            throw new com.klu.exception.ForbiddenException("This project belongs to another reviewer");
+        }
+        return reviewer;
+    }
+
     private String reviewProject(Integer projectId, ProjectStatus newStatus, String feedback) {
-        Project project = projectRepo.findById(projectId)
-                .orElseThrow(() -> new RuntimeException("Project not found"));
+        Project project = projectRepo.findLockedById(projectId)
+                .orElseThrow(() -> new com.klu.exception.ResourceNotFoundException("Project not found"));
         ensurePending(project.getStatus(), "Project");
 
-        int updated = projectRepo.updateStatusIfPending(
-                projectId, newStatus, ProjectStatus.PENDING_REVIEW);
-        if (updated == 0) {
-            throw new IllegalStateException("Project has already been reviewed");
+        Reviewer reviewer = ensureAssignedReviewer(project.getAssignedReviewerId());
+        project.setStatus(newStatus);
+        if (newStatus == ProjectStatus.RESUBMIT) {
+            project.setAssignedReviewerId(reviewer.getReviewerId());
+            project.setRevisionFeedback(feedback);
+            project.setChangesRequestedAt(LocalDateTime.now());
         }
+        projectRepo.save(project);
 
-        saveReview(currentReviewer.getCurrentReviewer(), project, null,
+        saveReview(reviewer, project, null,
                 ProjectStatus.PENDING_REVIEW, newStatus, feedback);
+        if (newStatus == ProjectStatus.APPROVED) {
+            activityService.createActivity(project.getStudent(), "PROJECT_CREATED", project.getProjectName());
+        }
         sendDecisionNotification(project.getStudent(), project.getProjectName(), newStatus, feedback,
                 project.getChoice(), project.getDescription(), project.getLiveUrl(), project.getGithubUrl());
-        return "Project " + newStatus.name().toLowerCase() + " successfully";
+        return newStatus == ProjectStatus.RESUBMIT ? "Changes requested successfully"
+                : "Project " + newStatus.name().toLowerCase() + " successfully";
     }
 
     private String reviewGroupProject(Integer groupProjectId, ProjectStatus newStatus, String feedback) {
-        GroupProject project = groupProjectRepo.findById(groupProjectId)
-                .orElseThrow(() -> new RuntimeException("Group project not found"));
+        GroupProject project = groupProjectRepo.findLockedById(groupProjectId)
+                .orElseThrow(() -> new com.klu.exception.ResourceNotFoundException("Group project not found"));
         ensurePending(project.getStatus(), "Group project");
 
-        int updated = groupProjectRepo.updateStatusIfPending(
-                groupProjectId, newStatus, ProjectStatus.PENDING_REVIEW);
-        if (updated == 0) {
-            throw new IllegalStateException("Group project has already been reviewed");
+        Reviewer reviewer = ensureAssignedReviewer(project.getAssignedReviewerId());
+        project.setStatus(newStatus);
+        if (newStatus == ProjectStatus.RESUBMIT) {
+            project.setAssignedReviewerId(reviewer.getReviewerId());
+            project.setRevisionFeedback(feedback);
+            project.setChangesRequestedAt(LocalDateTime.now());
         }
+        groupProjectRepo.save(project);
 
-        saveReview(currentReviewer.getCurrentReviewer(), null, project,
+        saveReview(reviewer, null, project,
                 ProjectStatus.PENDING_REVIEW, newStatus, feedback);
+        if (newStatus == ProjectStatus.APPROVED) {
+            activityService.createActivity(project.getTeamLead(), "GROUP_PROJECT_CREATED", project.getProject_name());
+        }
         sendDecisionNotification(project.getTeamLead(), project.getProject_name(), newStatus, feedback,
                 project.getChoice(), project.getDescription(), project.getLiveUrl(), project.getGithubUrl());
-        return "Group project " + newStatus.name().toLowerCase() + " successfully";
+        return newStatus == ProjectStatus.RESUBMIT ? "Changes requested successfully"
+                : "Group project " + newStatus.name().toLowerCase() + " successfully";
     }
 
     private void ensurePending(ProjectStatus status, String type) {
         if (status != ProjectStatus.PENDING_REVIEW) {
-            throw new IllegalStateException(type + " has already been reviewed");
+            throw new com.klu.exception.ConflictException(type + " is not awaiting review");
         }
     }
 
@@ -167,6 +213,17 @@ public class ReviewerReviewImple implements ReviewerReviewService {
     private void sendDecisionNotification(Student student, String projectName,
             ProjectStatus status, String feedback, String choice, String description,
             String liveUrl, String githubUrl) {
+        if (status == ProjectStatus.RESUBMIT) {
+            notificationService.createNotification(student, student,
+                    "Changes requested. Open your profile to read the feedback, update and resubmit your project.", projectName);
+            SimpleMailMessage revisionMail = new SimpleMailMessage();
+            revisionMail.setTo(student.getStudentEmail());
+            revisionMail.setSubject("Project changes requested • KL Innovation Hub");
+            revisionMail.setText("Changes were requested for " + projectName + ".\n\n" + feedback
+                    + "\n\nOpen your profile to update and resubmit to the same reviewer.");
+            sender.send(revisionMail);
+            return;
+        }
         String message = status == ProjectStatus.APPROVED
                 ? "Your project has been approved."
                 : "Your project has been rejected.";
@@ -252,17 +309,13 @@ public class ReviewerReviewImple implements ReviewerReviewService {
     private void deleteExpiredProject(ProjectReview review) {
         if (review.getProject() != null) {
             Project project = review.getProject();
-            projectReviewRepo.delete(review);
-            projectReviewRepo.flush();
-            projectRepo.delete(project);
+            if (project.getStatus() == ProjectStatus.REJECTED) projectRepo.deleteById(project.getProjectId());
             return;
         }
 
         if (review.getGroupProject() != null) {
             GroupProject groupProject = review.getGroupProject();
-            projectReviewRepo.delete(review);
-            projectReviewRepo.flush();
-            groupProjectRepo.delete(groupProject);
+            if (groupProject.getStatus() == ProjectStatus.REJECTED) groupProjectRepo.deleteById(groupProject.getGroupProjectId());
         }
     }
 

@@ -1,3 +1,4 @@
+import ProjectResubmission from "../../Components/ProjectResubmission";
 import { memo, useEffect, useState } from "react";
 import axiosInstance from "../../Api/axiosInstance"
 import authenticatedAxiosInstance from "../../Api/AuthenticatedAxiosInstance";
@@ -277,9 +278,9 @@ return (
             </div>
         )}
         
-        {(submittedProjects.length > 0 || submittedGroupProjects.length > 0) && (
+        {isOwnProfile && (submittedProjects.length > 0 || submittedGroupProjects.length > 0) && (
         <div className="mt-14">
-            <h2 className="text-white text-3xl font-bold mb-6">Projects Under Review</h2>
+            <h2 className="text-white text-3xl font-bold mb-6">Projects Under Review / Changes Requested</h2>
             <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {submittedProjects.map((project) => (
                 <div key={`solo-${project.projectId}`} className="bg-white/10 backdrop-blur-xl border border-white/10 rounded-2xl p-5">
@@ -288,8 +289,9 @@ return (
                     <span
                     className={`inline-block mt-4 px-3 py-1 rounded-full text-sm ${
                         project.status === "APPROVED"? "bg-green-500/20 text-green-300": project.status === "REJECTED"? "bg-red-500/20 text-red-300": "bg-yellow-500/20 text-yellow-300"}`}>
-                    {project.status}
+                    {project.status === "RESUBMIT" ? "Changes requested" : project.resubmittedAt ? "Resubmitted — awaiting review" : "Pending review"}
                     </span>
+                    <ProjectResubmission project={project} isGroup={!!project.groupProjectId} onResubmitted={() => fetchData(studentId)} />
                 </div>
                 ))}
 
@@ -299,8 +301,9 @@ return (
                     <h3 className="text-xl font-bold text-white mt-2">{project.project_name}</h3>
                     <span className={`inline-block mt-4 px-3 py-1 rounded-full text-sm ${
                         project.status === "APPROVED"? "bg-green-500/20 text-green-300": project.status === "REJECTED"? "bg-red-500/20 text-red-300": "bg-yellow-500/20 text-yellow-300"}`}>
-                    {project.status}
+                    {project.status === "RESUBMIT" ? "Changes requested" : project.resubmittedAt ? "Resubmitted — awaiting review" : "Pending review"}
                     </span>
+                    <ProjectResubmission project={project} isGroup={!!project.groupProjectId} onResubmitted={() => fetchData(studentId)} />
                 </div>
                 ))}
             </div>

@@ -24,6 +24,18 @@ public class ReviewerReviewController {
     @Autowired
     private ReviewerReviewService reviewService;
 
+    @PostMapping("/project/{projectId}/request-changes")
+    public ResponseEntity<String> requestProjectChanges(@PathVariable Integer projectId,
+            @Valid @RequestBody ReviewFeedbackDto request) {
+        return ResponseEntity.ok(reviewService.requestProjectChanges(projectId, request));
+    }
+
+    @PostMapping("/groupProject/{groupProjectId}/request-changes")
+    public ResponseEntity<String> requestGroupProjectChanges(@PathVariable Integer groupProjectId,
+            @Valid @RequestBody ReviewFeedbackDto request) {
+        return ResponseEntity.ok(reviewService.requestGroupProjectChanges(groupProjectId, request));
+    }
+
     @PostMapping("/project/{projectId}/approve")
     public ResponseEntity<String> approveProject( @PathVariable Integer projectId,@Valid @RequestBody(required = false) ReviewFeedbackDto request) {
         return ResponseEntity.ok(reviewService.approveProject(projectId, request));

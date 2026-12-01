@@ -23,6 +23,7 @@ public class ReviewerReviewHistoryDto {
     private String feedback;
     private LocalDateTime reviewedAt;
     private String liveUrl;
+    private ProjectStatus currentStatus;
     public static ReviewerReviewHistoryDto fromEntity(ProjectReview review) {
         boolean isGroupProject = review.getGroupProject() != null;
         String liveUrl = isGroupProject
@@ -39,7 +40,9 @@ public class ReviewerReviewHistoryDto {
                 review.getNewStatus(),
                 review.getFeedback(),
                 review.getReviewedAt(),
-                liveUrl
+                liveUrl,
+                isGroupProject ? review.getGroupProject().getStatus()
+                        : review.getProject() != null ? review.getProject().getStatus() : null
         );
     }
 }

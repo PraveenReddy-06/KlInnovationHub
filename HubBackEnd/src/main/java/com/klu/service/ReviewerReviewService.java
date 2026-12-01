@@ -7,6 +7,9 @@ import com.klu.dto.ReviewerReviewHistoryDto;
 
 public interface ReviewerReviewService {
 
+    String requestProjectChanges(Integer projectId, ReviewFeedbackDto request);
+    String requestGroupProjectChanges(Integer groupProjectId, ReviewFeedbackDto request);
+
     String approveProject(Integer projectId, ReviewFeedbackDto request);
 
     String rejectProject(Integer projectId, ReviewFeedbackDto request);

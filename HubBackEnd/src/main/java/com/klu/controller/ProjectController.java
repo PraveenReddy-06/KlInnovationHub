@@ -42,6 +42,12 @@ public class ProjectController {
         p.setTech3(request.getTech3());
         return projectService.SubmitProject(p, id);
     }
+    @PostMapping("/{projectId}/resubmit")
+    public String resubmitProject(@PathVariable Integer projectId,
+            @Valid @RequestBody com.klu.dto.ProjectResubmitDto request) {
+        return projectService.resubmitProject(projectId, request);
+    }
+
     @GetMapping("/latest")
     public List<Project> getLatestSubmissions() {
         return projectService.getLatestSubmissions();
