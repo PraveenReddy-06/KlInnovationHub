@@ -26,6 +26,7 @@ import com.klu.repository.GroupProjectRepo;
 import com.klu.repository.ProjectRepo;
 import com.klu.repository.ProjectReviewRepo;
 import com.klu.repository.StudentRepo;
+import com.klu.service.ActivityService;
 import com.klu.service.CurrentReviewerService;
 import com.klu.service.NotificationService;
 import com.klu.service.ReviewerReviewService;
@@ -50,6 +51,9 @@ public class ReviewerReviewImple implements ReviewerReviewService {
 
     @Autowired
     private NotificationService notificationService;
+
+    @Autowired
+    private ActivityService activityService;
 
     @Autowired
     private JavaMailSender sender;
@@ -153,6 +157,9 @@ public class ReviewerReviewImple implements ReviewerReviewService {
 
         saveReview(reviewer, project, null,
                 ProjectStatus.PENDING_REVIEW, newStatus, feedback);
+        if (newStatus == ProjectStatus.APPROVED) {
+            activityService.createActivity(project.getStudent(), "PROJECT_CREATED", project.getProjectName());
+        }
         sendDecisionNotification(project.getStudent(), project.getProjectName(), newStatus, feedback,
                 project.getChoice(), project.getDescription(), project.getLiveUrl(), project.getGithubUrl());
         return newStatus == ProjectStatus.RESUBMIT ? "Changes requested successfully"
@@ -175,6 +182,9 @@ public class ReviewerReviewImple implements ReviewerReviewService {
 
         saveReview(reviewer, null, project,
                 ProjectStatus.PENDING_REVIEW, newStatus, feedback);
+        if (newStatus == ProjectStatus.APPROVED) {
+            activityService.createActivity(project.getTeamLead(), "GROUP_PROJECT_CREATED", project.getProject_name());
+        }
         sendDecisionNotification(project.getTeamLead(), project.getProject_name(), newStatus, feedback,
                 project.getChoice(), project.getDescription(), project.getLiveUrl(), project.getGithubUrl());
         return newStatus == ProjectStatus.RESUBMIT ? "Changes requested successfully"
