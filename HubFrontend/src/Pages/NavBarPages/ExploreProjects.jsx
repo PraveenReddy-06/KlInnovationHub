@@ -123,6 +123,13 @@ const ExploreProjects = () => {
     });
   }, [allProjects,search,selectedBranch,selectedYear,selectedType,selectedChoice]);
 
+  // The personalized section is hidden while searching or filtering, so keep
+  // matching recommendations in the inventory in that case.
+  const showForYou = !hasActiveFilters && ((isReviewer && reviewerChoices.length > 0) || (!isReviewer && interestedDomain));
+  const inventoryProjects = showForYou
+    ? filteredProjects.filter((project) => !recommendedProjects.includes(project))
+    : filteredProjects;
+
   const handleLike = async (project) => {
     if (localStorage.getItem("reviewerToken")) {
       toast("Reviewers cannot like projects.");
@@ -231,7 +238,7 @@ const ExploreProjects = () => {
     </div>
 
     <div className="flex-1">
-    {!hasActiveFilters && ((isReviewer && reviewerChoices.length > 0) || (!isReviewer && interestedDomain)) && !loading && (
+    {showForYou && !loading && (
       <section className="px-4 sm:px-6 lg:px-10 mb-8">
         <div className="rounded-2xl bg-blue-100 border border-amber-800 shadow-sm p-5 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-5">
@@ -283,7 +290,7 @@ const ExploreProjects = () => {
             <div>
     <h2 className="text-2xl font-bold text-gray-900 px-10 mb-5">Project Inventory</h2>
     <div className="px-4 sm:px-6 lg:px-10 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
-        {filteredProjects.map((project) => (
+        {inventoryProjects.map((project) => (
           <ExploreProjectsCard
             key={`${project.type}-${project.projectId || project.groupProjectId}`}
             project={project}
@@ -301,7 +308,7 @@ const ExploreProjects = () => {
         onClose={() => setSelectedDiscussionProject(null)}
       />
     )}
-    {filteredProjects.length === 0 && (<div className="bg-white rounded-lg p-10 text-center mt-10">No Projects Found</div>)}
+    {inventoryProjects.length === 0 && (<div className="bg-white rounded-lg p-10 text-center mt-10">{showForYou && recommendedProjects.length > 0 ? "All projects are shown in For You." : "No Projects Found"}</div>)}
     </>)}
     </div>
    </div>
