@@ -93,7 +93,7 @@ const Login = () => {
                   : "bg-cream/30 text-gray-900 hover:text-black"
               }`}
             >
-              Faculty
+              Reviewer
             </button>
           </div>
 
@@ -148,7 +148,7 @@ const Login = () => {
             <button type="button" onClick={() => handleTypeChange(isStudent ? "teacher" : "student")}
               className="text-gray-300 text-sm font-semibold hover:text-tan transition"
             >
-              {isStudent  ? "Are you a Faculty? Login here"  : "Are you a Student? Login here"}
+              {isStudent  ? "Are you a Reviewer? Login here"  : "Are you a Student? Login here"}
             </button>
           </div>
         </div>

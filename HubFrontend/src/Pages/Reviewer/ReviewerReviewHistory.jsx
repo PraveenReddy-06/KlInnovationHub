@@ -66,7 +66,7 @@ const ReviewerReviewHistory = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className=" text-white">
               <p className="text-xs sm:text-sm uppercase tracking-[4px] text-slate-300">
-                Faculty Reviewer
+                Reviewer
               </p>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mt-2">
                 {reviewer?.name || "Reviewer"}
@@ -95,7 +95,7 @@ const ReviewerReviewHistory = () => {
 
               </div>
                 {reviewer?.choice1 && (
-                  <span className="bg-cyan-500/20 text-cyan-300 px-4 py-2 rounded-full">
+                  <span className="bg-cyan-500/20 text-cyan-300 px-4 py-2 m-2 rounded-full">
                     {reviewer.choice1}
                   </span>
                 )}
@@ -107,7 +107,7 @@ const ReviewerReviewHistory = () => {
                 )}
 
                 {reviewer?.choice3 && (
-                  <span className="bg-white/10 text-white px-4 py-2 rounded-full">
+                  <span className="bg-white/10 text-white px-4 py-2 m-2 rounded-full">
                     {reviewer.choice3}
                   </span>
                 )}
