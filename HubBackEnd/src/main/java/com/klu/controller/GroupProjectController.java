@@ -54,6 +54,12 @@ public class GroupProjectController {
         return groupProjectService.SubmitGroupProject(p, teamLeadId);
     }
     
+    @PostMapping("/{projectId}/resubmit")
+    public String resubmitProject(@PathVariable Integer projectId,
+            @Valid @RequestBody com.klu.dto.ProjectResubmitDto request) {
+        return groupProjectService.resubmitProject(projectId, request);
+    }
+
     @GetMapping("/latest")
     public List<GroupProject> getLatestGroupSubmissions() {
         return groupProjectService.getLatestGroupSubmissions();

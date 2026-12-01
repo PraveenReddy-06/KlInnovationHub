@@ -60,6 +60,8 @@ const ReviewerDashboard = () => {
           tech1={project.tech1}
           tech2={project.tech2}
           tech3={project.tech3}
+          status={project.status}
+          resubmittedAt={project.resubmittedAt}
           onClick={() => navigate(`/reviewer/project/${project.projectId}`)}
         />
       ))}
@@ -72,6 +74,8 @@ const ReviewerDashboard = () => {
           tech1={project.tech1}
           tech2={project.tech2}
           tech3={project.tech3}
+          status={project.status}
+          resubmittedAt={project.resubmittedAt}
           onClick={() => navigate(`/reviewer/group-project/${project.groupProjectId}`)}
         />
       ))}
@@ -93,7 +97,7 @@ const ReviewerDashboard = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5 mb-8 sm:mb-10">
             <div onClick={() => navigate("/reviewer/projects")} className="rounded-2xl border border-bloodstone bg-cream p-4 sm:p-6 hover:bg-tan cursor-pointer">
               <ClipboardCheck className="text-bloodstone" size={28} />
-              <p className="text-sm sm:text-base text-gray-700 mt-3 sm:mt-5">Pending Review</p>
+              <p className="text-sm sm:text-base text-gray-700 mt-3 sm:mt-5">Review Queue</p>
               <p className="text-2xl sm:text-4xl text-black font-bold mt-1 sm:mt-2">{pendingCount}</p>
               <p className="text-sm text-primary mt-2">Projects waiting for your decision</p>
             </div>
@@ -155,7 +159,7 @@ const ReviewerDashboard = () => {
   );
 };
 
-const ProjectRow = ({ title, type, category, tech1, tech2, tech3, onClick }) => {
+const ProjectRow = ({ title, type, category, tech1, tech2, tech3, status, resubmittedAt, onClick }) => {
   const technologies = [tech1, tech2, tech3].filter(Boolean);
   return (
     <div className="flex flex-col md:flex-row md:items-center gap-4 rounded-xl border border-white/10 bg-misty-sage px-4 sm:px-5 py-5">
@@ -167,7 +171,7 @@ const ProjectRow = ({ title, type, category, tech1, tech2, tech3, onClick }) => 
         {technologies.map((tech, index) => <span key={index} className="px-3 py-2 rounded-xl bg-primary text-white text-xs font-medium">{tech}</span>)}
       </div>
       <div className="w-full md:w-auto shrink-0">
-        <button onClick={onClick} className="w-full md:w-auto px-4 py-2.5 cursor-pointer rounded-lg border border-primary bg-green-500 hover:text-white hover:bg-green-600 text-sm text-black">Review Now</button>
+        <button onClick={onClick} className="w-full md:w-auto px-4 py-2.5 cursor-pointer rounded-lg border border-primary bg-green-500 hover:text-white hover:bg-green-600 text-sm text-black">{status === "RESUBMIT" ? "Awaiting Changes" : resubmittedAt ? "Review Resubmission" : "Review Now"}</button>
       </div>
     </div>
   );

@@ -31,6 +31,7 @@ public class GroupProjectImple implements GroupProjectService{
 	@Autowired GroupProjectRepo groupProjectRepo;
 	@Autowired StudentRepo studentRepo;
 	@Autowired CurrentUserService currentUser;
+	@Autowired com.klu.service.CurrentReviewerService currentReviewer;
 	@Autowired ActivityService activityService;
 	@Autowired NotificationService notificationService;
 	@Autowired ReviewerEmailService reviewerEmailService;
@@ -77,12 +78,15 @@ public class GroupProjectImple implements GroupProjectService{
 	@Override public List<GroupProject> getProjectsByBranchAndYear(String branch, Integer year) { return groupProjectRepo.findByStatusAndTeamLead_BranchAndTeamLead_Year(ProjectStatus.APPROVED, branch, year); }
 	@Override public List<GroupProject> getProjectsByid(Long id) { return groupProjectRepo.findByTeamLead_StudentId(id).stream().filter(project -> project.getStatus() == ProjectStatus.APPROVED).collect(Collectors.toList()); }
 
-	public List<GroupProject> getPendingGroupProjects() { return groupProjectRepo.findByStatus(ProjectStatus.PENDING_REVIEW); }
+	public List<GroupProject> getPendingGroupProjects() { return groupProjectRepo.findReviewQueue(currentReviewer.getCurrentReviewer().getReviewerId()); }
 
 	public List<GroupProject> getRecommendedGroupProjects(String choice1, String choice2, String choice3) {
-		return Arrays.asList(choice1, choice2, choice3).stream().filter(c -> c != null && !c.isBlank()).distinct()
-			.flatMap(choice -> groupProjectRepo.findByStatusAndChoice(ProjectStatus.PENDING_REVIEW, choice).stream())
-			.collect(Collectors.toMap(GroupProject::getGroupProjectId, p -> p, (first, second) -> first)).values().stream().toList();
+        Integer reviewerId = currentReviewer.getCurrentReviewer().getReviewerId();
+        List<String> choices = Arrays.asList(choice1, choice2, choice3).stream()
+                .filter(choice -> choice != null && !choice.isBlank()).toList();
+        return groupProjectRepo.findReviewQueue(reviewerId).stream()
+                .filter(p -> reviewerId.equals(p.getAssignedReviewerId()) || choices.contains(p.getChoice()))
+                .toList();
 	}
 
 	public String deleteProjectsById(int projectId) {
@@ -98,7 +102,31 @@ public class GroupProjectImple implements GroupProjectService{
 	    Long studentId = currentUser.getCurrentStudent().getStudentId();
 	    return groupProjectRepo.findByTeamLead_StudentId(studentId)
 	            .stream()
-	            .filter(project -> project.getStatus() == ProjectStatus.PENDING_REVIEW)
+	            .filter(project -> project.getStatus() == ProjectStatus.PENDING_REVIEW || project.getStatus() == ProjectStatus.RESUBMIT)
 	            .collect(Collectors.toList());
 	}
+    @Transactional
+    public String resubmitProject(Integer id, com.klu.dto.ProjectResubmitDto request) {
+        GroupProject project = groupProjectRepo.findLockedById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
+        if (!project.getTeamLead().getStudentId().equals(currentUser.getCurrentStudent().getStudentId())) {
+            throw new ForbiddenException("Only the project owner can resubmit this project");
+        }
+        if (project.getStatus() != ProjectStatus.RESUBMIT || project.getAssignedReviewerId() == null) {
+            throw new com.klu.exception.ConflictException("This project is not awaiting resubmission");
+        }
+        project.setProject_name(request.getProjectName());
+        project.setDescription(request.getDescription());
+        project.setGithubUrl(request.getGithubUrl());
+        project.setLiveUrl(request.getLiveUrl());
+        project.setChoice(request.getChoice());
+        project.setTech1(request.getTech1());
+        project.setTech2(request.getTech2());
+        project.setTech3(request.getTech3());
+        project.setResubmittedAt(LocalDateTime.now());
+        project.setStatus(ProjectStatus.PENDING_REVIEW);
+        groupProjectRepo.save(project);
+        return "Project resubmitted to the same reviewer successfully";
+    }
+
 }

@@ -13,6 +13,13 @@ import com.klu.model.ProjectStatus;
 
 @Repository
 public interface ProjectRepo extends JpaRepository<Project,Integer>{
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Project p where p.projectId = :id")
+    java.util.Optional<Project> findLockedById(@Param("id") Integer id);
+
+    @Query("select p from Project p where (p.status = com.klu.model.ProjectStatus.PENDING_REVIEW and (p.assignedReviewerId is null or p.assignedReviewerId = :reviewerId)) or (p.status = com.klu.model.ProjectStatus.RESUBMIT and p.assignedReviewerId = :reviewerId)")
+    List<Project> findReviewQueue(@Param("reviewerId") Integer reviewerId);
+
 
     List<Project> findByStudentYear(int year);
 

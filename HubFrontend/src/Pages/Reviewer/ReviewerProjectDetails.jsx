@@ -56,7 +56,7 @@ const ReviewerProjectDetails = () => {
       navigate("/reviewer/projects");
     } catch (error) {
       console.error("Approval error:", error);
-      toast.error(error.response?.data || "Unable to approve project");
+      toast.error(error.response?.data?.message || "Unable to approve project");
     } finally {
       setActionLoading(false);
     }
@@ -82,10 +82,23 @@ const ReviewerProjectDetails = () => {
       navigate("/reviewer/projects");
     } catch (error) {
       console.error("Rejection error:", error);
-      toast.error(error.response?.data || "Unable to reject project");
+      toast.error(error.response?.data?.message || "Unable to reject project");
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const handleRequestChanges = async () => {
+    if (!showRejectBox) { setShowRejectBox(true); return; }
+    if (!feedback.trim()) { toast.error("Enter the changes the student needs to make"); return; }
+    setActionLoading(true);
+    try {
+      await reviewerAxiosInstance.post(`/reviewer/review/project/${projectId}/request-changes`, { feedback: feedback.trim() });
+      toast.success("Changes requested. The project will return to you after resubmission.");
+      navigate("/reviewer/projects");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to request changes");
+    } finally { setActionLoading(false); }
   };
 
   if (loading) {
@@ -124,7 +137,7 @@ const ReviewerProjectDetails = () => {
           </div>
           <div className="mt-4 font-bold flex flex-row gap-5 ">
             <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-md text-amber-300">
-              Pending Review
+              {project.status === "RESUBMIT" ? "Awaiting student changes" : project.resubmittedAt ? "Resubmitted for your review" : "Pending Review"}
             </span>
             <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-md text-amber-300">
               {project.choice}
@@ -186,10 +199,18 @@ const ReviewerProjectDetails = () => {
           </div>
         </section>
 
+        {project.revisionFeedback && (
+          <section className="mb-6 rounded-xl border border-amber-400/30 p-5 text-amber-200">
+            <h2 className="font-semibold">Previously requested changes</h2>
+            <p className="mt-2 whitespace-pre-wrap">{project.revisionFeedback}</p>
+            <p className="mt-2 text-sm">{project.status === "RESUBMIT" ? "Waiting for the student to update and resubmit." : "The student has resubmitted this project for your review."}</p>
+          </section>
+        )}
+
         {/* Rejection feedback */}
         {showRejectBox && (
           <section className="rounded-2xl border border-red-400/20 bg-red-400/3 p-6 mb-6">
-            <h2 className="text-lg font-semibold">Rejection Feedback</h2>
+            <h2 className="text-lg font-semibold">Review Feedback</h2>
             <p className="text-sm text-gray-400 mt-1 mb-4">
               Explain what the student should improve. This feedback will also be sent by email.
             </p>
@@ -198,7 +219,7 @@ const ReviewerProjectDetails = () => {
               onChange={(e) => setFeedback(e.target.value)}
               maxLength={250}
               rows={6}
-              placeholder="Explain why this project is being rejected..."
+              placeholder="Explain the changes needed or the reason for rejection..."
               className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none resize-none focus:border-red-400/50"
             />
             <div className="flex justify-between mt-2">
@@ -217,7 +238,7 @@ const ReviewerProjectDetails = () => {
 
           <div className="flex flex-col sm:flex-row gap-4">
             <button
-              disabled={actionLoading}
+              disabled={actionLoading || project.status === "RESUBMIT"}
               onClick={handleApprove}
               className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-green-500 px-5 py-3 font-medium text-black hover:bg-green-400 disabled:opacity-50"
             >
@@ -225,9 +246,14 @@ const ReviewerProjectDetails = () => {
               Approve Project
             </button>
 
+            <button disabled={actionLoading || project.status === "RESUBMIT"} onClick={handleRequestChanges}
+              className="flex-1 rounded-xl border border-amber-400/40 bg-amber-400/10 px-5 py-3 font-medium text-amber-200 disabled:opacity-50">
+              Resubmit Project (Request Changes)
+            </button>
+
             {!showRejectBox ? (
               <button
-                disabled={actionLoading}
+                disabled={actionLoading || project.status === "RESUBMIT"}
                 onClick={() => setShowRejectBox(true)}
                 className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-5 py-3 font-medium text-red-300 hover:bg-red-400/20 disabled:opacity-50"
               >
@@ -235,7 +261,7 @@ const ReviewerProjectDetails = () => {
               </button>
             ) : (
               <button
-                disabled={actionLoading}
+                disabled={actionLoading || project.status === "RESUBMIT"}
                 onClick={handleReject}
                 className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-red-500 px-5 py-3 font-medium text-white hover:bg-red-400 disabled:opacity-50"
               >

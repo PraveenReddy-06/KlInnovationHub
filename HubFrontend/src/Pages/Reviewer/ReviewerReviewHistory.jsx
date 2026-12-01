@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, XCircle, Clock3, FileText, Users, Loader2, Mail, Building2, BriefcaseBusiness, ExternalLink } from "lucide-react";
 import toast from "react-hot-toast";
@@ -131,6 +132,7 @@ const ReviewerReviewHistory = () => {
       <div className="flex flex-wrap gap-3 mt-3 mb-8">
         <FilterButton active={filter === "ALL"} onClick={() => setFilter("ALL")}>All Reviews</FilterButton>
         <FilterButton active={filter === "APPROVED"} onClick={() => setFilter("APPROVED")}>Approved</FilterButton>
+        <FilterButton active={filter === "RESUBMIT"} onClick={() => setFilter("RESUBMIT")}>Changes Requested</FilterButton>
         <FilterButton active={filter === "REJECTED"} onClick={() => setFilter("REJECTED")}>Rejected</FilterButton>
       </div>
 
@@ -184,8 +186,8 @@ const ReviewCard = ({ review }) => {
               <p className="text-[11px] sm:text-xs text-gray-800 uppercase tracking-wider">
                 {isGroup ? "Group Project" : "Solo Project"}
               </p>
-              <span className={`rounded-full px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs ${isApproved ? "border border-black bg-green-400 text-black" : "border border-red-400 bg-red-500 text-white"}`}>
-                {isApproved ? "Approved" : "Rejected"}
+              <span className={`rounded-full px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs ${isApproved ? "border border-black bg-green-400 text-black" : review.decision === "RESUBMIT" ? "border border-amber-500 bg-amber-200 text-black" : "border border-red-400 bg-red-500 text-white"}`}>
+                {isApproved ? "Approved" : review.decision === "RESUBMIT" ? "Changes requested" : "Rejected"}
               </span>
             </div>
 
@@ -209,7 +211,13 @@ const ReviewCard = ({ review }) => {
           {review.feedback?.trim() ? review.feedback : "No feedback was provided."}
         </p>
       </div>
-      <div className="flex justify-end mt-3">
+      <div className="flex justify-end gap-3 mt-3">
+        {review.decision === "RESUBMIT" && ["RESUBMIT", "PENDING_REVIEW"].includes(review.currentStatus) && (
+          <Link className="rounded border border-black bg-amber-200 p-2 text-sm font-bold text-black"
+            to={isGroup ? `/reviewer/group-project/${review.groupProjectId}` : `/reviewer/project/${review.projectId}`}>
+            {review.currentStatus === "RESUBMIT" ? "Awaiting student changes" : "Review resubmission"}
+          </Link>
+        )}
         {review.liveUrl?.trim() && (
           <a href={review.liveUrl.startsWith("http") ? review.liveUrl : `https://${review.liveUrl}`} 
             target="_blank" rel="noopener noreferrer" 

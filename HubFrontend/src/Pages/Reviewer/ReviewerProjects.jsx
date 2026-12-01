@@ -59,7 +59,7 @@ const ReviewerProjects = () => {
       <div className="max-w-7xl mx-auto px-6 py-8">
         <div className="mb-8">
           <p className="text-sm text-sky">Reviewer Center</p>
-          <h1 className="text-3xl font-bold mt-1">Pending Projects</h1>
+          <h1 className="text-3xl font-bold mt-1">Project Review Queue</h1>
           <p className="text-gray-400 mt-2">
             Review projects submitted by KL Innovation Hub students.
           </p>
@@ -101,6 +101,8 @@ const ReviewerProjects = () => {
                   githubUrl={project.githubUrl}
                   liveUrl={project.liveUrl}
                   type="Solo Project"
+                  status={project.status}
+                  resubmittedAt={project.resubmittedAt}
                   onReview={() => navigate(`/reviewer/project/${project.projectId}`)}
                 />
               ))}
@@ -123,6 +125,8 @@ const ReviewerProjects = () => {
                   githubUrl={project.githubUrl}
                   liveUrl={project.liveUrl}
                   type="Group Project"
+                  status={project.status}
+                  resubmittedAt={project.resubmittedAt}
                   onReview={() => navigate(`/reviewer/group-project/${project.groupProjectId}`)}
                 />
               ))}
@@ -134,7 +138,7 @@ const ReviewerProjects = () => {
   );
 };
 
-const ProjectCard = ({ title, description, githubUrl, liveUrl, type, onReview }) => {
+const ProjectCard = ({ title, description, githubUrl, liveUrl, type, status, resubmittedAt, onReview }) => {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/3 p-5">
       <div className="flex justify-between items-start gap-4">
@@ -143,7 +147,7 @@ const ProjectCard = ({ title, description, githubUrl, liveUrl, type, onReview })
           <h3 className="text-lg font-semibold mt-2">{title || "Untitled Project"}</h3>
         </div>
         <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs text-amber-300">
-          Pending
+          {status === "RESUBMIT" ? "Awaiting changes" : resubmittedAt ? "Resubmitted" : "Pending"}
         </span>
       </div>
 
