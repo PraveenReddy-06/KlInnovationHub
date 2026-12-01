@@ -34,6 +34,7 @@ class ProjectResubmissionTest {
     @Autowired ProjectRepo projects;
     @Autowired GroupProjectRepo groups;
     @Autowired ProjectReviewRepo history;
+    @Autowired ActivityRepo activities;
     @Autowired StudentRepo students;
     @Autowired ReviewerRepo reviewers;
     @Autowired UserSignUpRepository users;
@@ -60,7 +61,9 @@ class ProjectResubmissionTest {
     @Test
     void soloRoundTripPreservesOwnerAndReviewerAndPublishesOnlyAfterApproval() {
         Project p = project();
+        long publishedBefore = activities.count();
         reviews.requestProjectChanges(p.getProjectId(), feedback());
+        assertEquals(publishedBefore, activities.count());
         Project waiting = projects.findById(p.getProjectId()).orElseThrow();
         assertEquals(ProjectStatus.RESUBMIT, waiting.getStatus());
         assertEquals(faculty.getReviewerId(), waiting.getAssignedReviewerId());
@@ -90,6 +93,7 @@ class ProjectResubmissionTest {
         // Assignment takes precedence even if the student changed the domain.
         assertTrue(solo.getRecommendedProjects("unrelated", null, null).stream().anyMatch(x -> x.getProjectId().equals(p.getProjectId())));
         reviews.approveProject(p.getProjectId(), null);
+        assertEquals(publishedBefore + 1, activities.count());
         assertTrue(solo.getAllProjects().stream().anyMatch(x -> x.getProjectId().equals(p.getProjectId())));
         assertEquals(2, history.findByReviewerOrderByReviewedAtDesc(faculty).size());
     }
@@ -103,7 +107,9 @@ class ProjectResubmissionTest {
         p.setStatus(ProjectStatus.PENDING_REVIEW);
         p = groups.save(p);
         Integer id = p.getGroupProjectId();
+        long publishedBefore = activities.count();
         reviews.requestGroupProjectChanges(id, feedback());
+        assertEquals(publishedBefore, activities.count());
         assertTrue(group.getMyPendingProjects().stream().anyMatch(x -> x.getGroupProjectId().equals(id)));
         assertTrue(group.getAllProjects().stream().noneMatch(x -> x.getGroupProjectId().equals(id)));
         assertThrows(ConflictException.class, () -> reviews.approveGroupProject(id, null));
@@ -121,11 +127,34 @@ class ProjectResubmissionTest {
         reviews.requestGroupProjectChanges(id, feedback());
         group.resubmitProject(id, update());
         reviews.rejectGroupProject(id, feedback());
+        assertEquals(publishedBefore, activities.count());
         assertEquals(ProjectStatus.REJECTED, groups.findById(id).orElseThrow().getStatus());
         assertEquals(3, history.findByReviewerOrderByReviewedAtDesc(faculty).size());
         // All history entries must be removed together when a project is deleted.
         group.deleteProjectsById(id);
         assertTrue(history.findByReviewerOrderByReviewedAtDesc(faculty).isEmpty());
+    }
+
+    @Test
+    void groupAppearsInCampusBuzzOnlyAfterApproval() {
+        GroupProject project = new GroupProject();
+        project.setTeamLead(owner);
+        project.setProject_name("Unpublished group");
+        project.setGithubUrl("https://github.com/example/group");
+        project.setStatus(ProjectStatus.PENDING_REVIEW);
+        project = groups.save(project);
+        long publishedBefore = activities.count();
+
+        reviews.requestGroupProjectChanges(project.getGroupProjectId(), feedback());
+        assertEquals(publishedBefore, activities.count());
+        group.resubmitProject(project.getGroupProjectId(), update());
+        assertEquals(publishedBefore, activities.count());
+        reviews.approveGroupProject(project.getGroupProjectId(), null);
+
+        assertEquals(publishedBefore + 1, activities.count());
+        assertTrue(activities.findTop15ByOrderByCreatedAtDesc().stream().anyMatch(activity ->
+                "GROUP_PROJECT_CREATED".equals(activity.getActivityType())
+                && "Updated project".equals(activity.getReferenceName())));
     }
 
     @Test
