@@ -62,7 +62,6 @@ public class ProjectImple implements com.klu.service.ProjectService {
 		p.setStudent(student);
 		p.setStatus(ProjectStatus.PENDING_REVIEW);
 		projectRepo.save(p);
-		activityService.createActivity(student, "PROJECT_CREATED", p.getProjectName());
 		notificationService.createNotification(student, student, "Your project has been submitted for review.", p.getProjectName());
 		reviewerEmailService.notifyMatchingReviewers(p.getProjectName(), p.getChoice());
 		return "Project Submitted Sucessfully";
