@@ -5,7 +5,7 @@ import java.util.List;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-public record ReviewerFeedbackDto(Long id, String reviewerName, String content) {
+public record ReviewerFeedbackDto(Long id, String reviewerName, String reviewerDesignation, String content) {
 
     public record Submission(
             @NotBlank(message = "Enter feedback before posting.")

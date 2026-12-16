@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Quote } from "lucide-react";
 import {
   getMyReviewerFeedback,
   getReviewerFeedback,
@@ -71,7 +72,7 @@ function ReviewerFeedbackForm({ onSaved }) {
             What’s working well, and what could we improve?
           </label>
           <p id="reviewer-feedback-public" className="text-sm text-misty-sage">
-            Your feedback will appear on this public page with your name.
+            Your feedback will appear on this public page with your name and designation.
           </p>
           <textarea
             id="reviewer-feedback"
@@ -154,14 +155,20 @@ export default function ReviewerFeedback({ isReviewer }) {
                 </p>
               ) : (
                 <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {items.map(({ id, reviewerName, content }) => (
-                    <li key={id} className="min-w-0 rounded-2xl border border-accent/20 bg-secondary p-5">
-                      <figure>
-                        <blockquote className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed text-cream">
-                          {content}
-                        </blockquote>
-                        <figcaption className="mt-4 text-sm font-semibold text-vanilla-custard">
-                          {reviewerName}
+                  {items.map(({ id, reviewerName, reviewerDesignation, content }) => (
+                    <li key={id} className="min-w-0">
+                      <figure className="flex h-full flex-col overflow-hidden rounded-2xl border border-sky/25 bg-linear-to-br from-secondary to-dashboard shadow-lg shadow-black/15">
+                        <div className="flex-1 border-t-2 border-tan/70 px-5 py-5 sm:px-6">
+                          <Quote aria-hidden="true" size={24} className="mb-3 text-tan" />
+                          <blockquote className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-relaxed text-cream">
+                            {content}
+                          </blockquote>
+                        </div>
+                        <figcaption className="mx-5 border-t border-sky/25 pb-5 pt-4 [overflow-wrap:anywhere] sm:mx-6 md:min-h-22">
+                          <p className="font-semibold text-vanilla-custard">{reviewerName}</p>
+                          {reviewerDesignation?.trim() && (
+                            <p className="mt-1 text-sm text-light-blue">{reviewerDesignation}</p>
+                          )}
                         </figcaption>
                       </figure>
                     </li>

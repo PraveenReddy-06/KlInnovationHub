@@ -58,6 +58,8 @@ public class ReviewerFeedbackService {
     }
 
     private static ReviewerFeedbackDto toDto(ReviewerFeedback entry) {
-        return new ReviewerFeedbackDto(entry.getId(), entry.getReviewer().getUser().getName(), entry.getContent());
+        Reviewer reviewer = entry.getReviewer();
+        return new ReviewerFeedbackDto(entry.getId(), reviewer.getUser().getName(), reviewer.getDesignation(),
+                entry.getContent());
     }
 }

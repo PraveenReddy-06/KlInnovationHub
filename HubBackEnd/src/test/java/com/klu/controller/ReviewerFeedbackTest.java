@@ -52,7 +52,11 @@ class ReviewerFeedbackTest {
 
     @Test
     void anyoneCanReadPublishedFeedbackAndOnlyReviewersCanWriteTheirOwn() throws Exception {
-        String author = account("feedback-author@example.test", "Feedback Author", "ROLE_REVIEWER");
+        String authorEmail = "feedback-author@example.test";
+        String author = account(authorEmail, "Feedback Author", "ROLE_REVIEWER");
+        Reviewer authorProfile = reviewers.findByUserMail(authorEmail).orElseThrow();
+        authorProfile.setDesignation("Associate Professor");
+        reviewers.save(authorProfile);
         String another = account("feedback-other@example.test", "Second Reviewer", "ROLE_REVIEWER");
         String student = account("feedback-student@example.test", "Student", "ROLE_STUDENT");
 
@@ -81,6 +85,8 @@ class ReviewerFeedbackTest {
                 .andExpect(jsonPath("$.items[*].content", not(hasItem("The project showcase is useful."))))
                 .andExpect(jsonPath("$.items[?(@.reviewerName == 'Feedback Author')].content",
                         containsInAnyOrder("Keep the project showcase.")))
+                .andExpect(jsonPath("$.items[?(@.reviewerName == 'Feedback Author')].reviewerDesignation",
+                        containsInAnyOrder("Associate Professor")))
                 .andExpect(jsonPath("$.items[*].email").isEmpty());
 
         mvc.perform(get(OWN_PATH).header("Authorization", author))
@@ -88,7 +94,8 @@ class ReviewerFeedbackTest {
                 .andExpect(jsonPath("$.content").value("Keep the project showcase."));
         mvc.perform(get(OWN_PATH).header("Authorization", another))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value("The review history is helpful."));
+                .andExpect(jsonPath("$.content").value("The review history is helpful."))
+                .andExpect(jsonPath("$.reviewerDesignation").doesNotExist());
     }
 
     @Test
