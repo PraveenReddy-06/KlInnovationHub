@@ -2,6 +2,7 @@ import Navbar from "../../Components/Navbar";
 import ReviewerNavbar from "../Reviewer/ReviewerNavbar";
 import { useEffect, useState } from "react";
 import PublicPlatformStats from "../../Components/PublicPlatformStats";
+import ReviewerFeedback from "../../Components/ReviewerFeedback";
 import axios from "axios";
 import projectReviewFlow from '/ProjectReviewFlow.png';
 
@@ -51,6 +52,7 @@ export default function Guide() {
     <div className="min-h-screen bg-primary">
       {isReviewer ? <ReviewerNavbar /> : <Navbar />}
 
+      <ReviewerFeedback isReviewer={isReviewer} />
       <PublicPlatformStats />
       <section className="p-15 bg-cream">
         <div className="mb-5">

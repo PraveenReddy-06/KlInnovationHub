@@ -50,8 +50,10 @@ public class SecurityConfig {
                         		"/reviewer/groupProjects/pending/**",
                         		"/reviewer/projects/recommended/**", 
                         		"/reviewer/groupProjects/recommended/**",
+                                "/reviewer/feedback/me",
                         		"/reviewer/review/**").hasRole("REVIEWER")
                         .requestMatchers(HttpMethod.GET, 
+                                "/public/reviewer-feedback",
                         		"/project/all", 
                         		"/project/latest",
                         		"/groupProject/all", 

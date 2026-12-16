@@ -27,6 +27,7 @@ reviewerAxiosInstance.interceptors.response.use(
             !!localStorage.getItem("reviewerToken");
         if (
             !isLoggingOut &&
+            !error.config?.skipSessionRedirect &&
             hadToken &&
             error.response?.status === 401 &&
             !isAuthPage
