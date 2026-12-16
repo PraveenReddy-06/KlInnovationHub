@@ -78,6 +78,7 @@ const ReviewerNavbar = () => {
             <Link to="/reviewerDashboard" onClick={closeMobileMenu} className="px-6 py-3 text-white hover:bg-white/10">Review Projects</Link>
             <Link to="/exploreProjects" onClick={closeMobileMenu} className="px-6 py-3 text-white hover:bg-white/10">Explore</Link>
             <Link to="/leaderBoard" onClick={closeMobileMenu} className="px-6 py-3 text-white hover:bg-white/10">Leaderboard</Link>
+            <Link to="/guide" onClick={closeMobileMenu} className="px-6 py-3 text-white hover:bg-white/10">About</Link>
             <button onClick={() => { closeMobileMenu(); navigate("/reviewer/profile"); }} className="px-6 py-3 text-left text-white hover:bg-white/10">Profile</button>
             <button onClick={() => { closeMobileMenu(); handleLogout(); }} className="px-6 py-3 text-left text-white hover:bg-white/10">Logout</button>
           </div>
