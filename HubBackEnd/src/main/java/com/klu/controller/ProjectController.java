@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.klu.dto.ProjectSubmitDto;
 import com.klu.model.Project;
+import com.klu.model.SubmissionMetadata;
 import com.klu.service.CurrentUserService;
 import com.klu.service.implementation.ProjectImple;
 
@@ -34,6 +35,7 @@ public class ProjectController {
         Project p = new Project();
         p.setProjectName(request.getProjectName());
         p.setDescription(request.getDescription());
+        p.setSubmission(SubmissionMetadata.from(request.getSubmissionKey(), request));
         p.setGithubUrl(request.getGithubUrl());
         p.setLiveUrl(request.getLiveUrl());
         p.setChoice(request.getChoice());

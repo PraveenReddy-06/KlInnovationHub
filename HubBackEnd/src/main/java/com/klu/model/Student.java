@@ -13,6 +13,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Entity
+// A concurrent profile save must not overwrite a cooldown claimed by the submission query.
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "student")
 @Data
 @NoArgsConstructor

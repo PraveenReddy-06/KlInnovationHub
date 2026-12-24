@@ -1,4 +1,4 @@
-import { memo,useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import Navbar from "../../Components/Navbar";
 import axiosInstance from "../../Api/axiosInstance"
 import background from "../../Images/SubmitBg.png";
@@ -14,7 +14,10 @@ const SubmitProject = () => {
     const [errors, setErrors] = useState({});
     const [groupErrors, setGroupErrors] = useState({});
     const [memberId,setMemberId] = useState("");
-    const[projectStatus,setProjectStatus] = useState(false)
+    const [submitting, setSubmitting] = useState(null);
+    const [submitted, setSubmitted] = useState(null);
+    const busy = useRef(false);
+    const attempts = useRef({});
     const navigate = useNavigate();
     const capitalizeWords = (str) => str.replace(/\b\w/g, char => char.toUpperCase());
 
@@ -53,7 +56,7 @@ const SubmitProject = () => {
             setGroupProject(prev => ({...prev, studentList: [...prev.studentList, { studentId: parseInt(cleanId) }]}));
             setGroupErrors({});
             setMemberId("");
-        } catch (err) {
+        } catch {
             setGroupErrors({
                 member: "Unable to verify student."
             });
@@ -64,53 +67,45 @@ const SubmitProject = () => {
         setGroupProject(prev => ({...prev,studentList: prev.studentList.filter( s => s.studentId !== id)}));
     }   
     
-    const handleSubmit = async () => {
-        if (!validateProject()) {
-            return;
-        }
-        try {
-            const payload = {...project,projectName: capitalizeWords(project.projectName.trim())};
-            const res = await axiosInstance.post(`/project/submit`,payload);
-            if (res.data === "Project Submitted Sucessfully") {
-                setProjectStatus(true);
-                if (window.gtag) {
-                    window.gtag("event", "project_submit", {
-                        project_type: "solo",
-                    });
-                }
-                toast.success("Project Submitted For Review");
-                setTimeout(() => { navigate("/dashboard");}, 1500);
-            }
-        } catch (error) {
-            const message =error.response?.data?.message || error.response?.data || error.message || "Something went wrong";
-            toast.error(message);
-            setErrors(message);
-        }
-    };
+    const submit = async (type) => {
+        const group = type === "group";
+        if (busy.current || !(group ? validateGroupProject() : validateProject())) return;
 
-    const[groupProjectStatus,setGroupProjectStatus] = useState(false)
-    const handleGroupSubmit = async () => {
-        if (!validateGroupProject()) {
+        // Both forms share the same cooldown. Lock synchronously, including the redirect delay.
+        busy.current = true;
+        setSubmitting(type);
+        try {
+            const payload = group
+                ? { ...groupProject, project_name: capitalizeWords(groupProject.project_name.trim()) }
+                : { ...project, projectName: capitalizeWords(project.projectName.trim()) };
+            const snapshot = JSON.stringify(payload);
+            // Reuse a key if a response was lost. Edited submissions get a new key.
+            if (attempts.current[type]?.snapshot !== snapshot) {
+                attempts.current[type] = { snapshot, key: window.crypto?.randomUUID?.() };
+            }
+            const path = group ? `/groupProject/submit/${studentId}` : "/project/submit";
+            const response = await axiosInstance.post(path, {
+                ...payload, submissionKey: attempts.current[type].key,
+            });
+            const success = group ? "Group Project Submitted Sucessfully" : "Project Submitted Sucessfully";
+            if (response.data !== success) throw new Error("Unable to confirm submission. Please try again.");
+        } catch (error) {
+            busy.current = false;
+            setSubmitting(null);
+            const data = error.response?.data;
+            const message = data?.message || (typeof data === "string" && data)
+                || error.message || "Unable to submit your project.";
+            const showErrors = group ? setGroupErrors : setErrors;
+            showErrors({ submit: message });
+            toast.error(message);
             return;
         }
-        try {
-            const payload = {...groupProject,project_name: capitalizeWords(groupProject.project_name.trim())};
-            const res = await axiosInstance.post(`/groupProject/submit/${studentId}`,payload);
-            if (res.data === "Group Project Submitted Sucessfully") {
-                setGroupProjectStatus(true);
-                toast.success("Project Submitted For Review");
-                if (window.gtag) {
-                    window.gtag("event", "project_submit", {
-                        project_type: "group",
-                    });
-                }
-                setTimeout(() => { navigate("/dashboard");}, 1500);
-            }
-        } catch (error) {
-            const message =error.response?.data?.message || error.response?.data || error.message || "Something went wrong";
-            toast.error(message);
-            setErrors(message);
-        }
+
+        setSubmitting(null);
+        setSubmitted(type);
+        toast.success("Project Submitted For Review");
+        setTimeout(() => navigate("/dashboard"), 1500);
+        window.gtag?.("event", "project_submit", { project_type: type });
     };
 
     const validateProject = () => {
@@ -283,14 +278,18 @@ const SubmitProject = () => {
                 {errors.githubUrl && (<p className="text-red-500 text-sm">{errors.githubUrl}</p>)}
                 <input onChange={handleChange} name="liveUrl"   value={project.liveUrl}   type="text" placeholder="Live Deployement URL" className="p-3 border border-misty-sage rounded-lg bg-white focus:border-accent focus:outline-none"/>
                 <div className="flex gap-3 mt-3 active:scale-95">
-                    <button onClick={handleSubmit}  className="bg-secondary hover:bg-accent text-white px-5 py-2 rounded-lg transition-all duration-300" >Submit Project</button>
+                    <button type="button" onClick={() => submit("solo")}
+                        disabled={Boolean(submitting || submitted)} aria-busy={submitting === "solo"}
+                        className="bg-secondary hover:bg-accent text-white px-5 py-2 rounded-lg transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-60">
+                        {submitting === "solo" ? "Submitting…" : submitted === "solo" ? "Submitted" : "Submit Project"}
+                    </button>
                 </div>
                 {errors.submit && (
                     <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-2 rounded">
                         {errors.submit}
                     </div>
                 )}
-                {projectStatus && (
+                {submitted === "solo" && (
                     <div>
                         <div className="rounded-lg bg-green-400 text-gray-900 px-4 py-2">Project Submitted Successfully Redirecting...</div>
                     </div>
@@ -398,14 +397,18 @@ const SubmitProject = () => {
                 )}
                 <input onChange={handleGroupChange} name="liveUrl"   value={groupProject.liveUrl}   type="text" placeholder="Live Deployement URL" className="p-3 border border-misty-sage rounded-lg bg-white focus:border-accent focus:outline-none"/>
                 <div className="flex gap-3 mt-3 active:scale-95">
-                    <button onClick={handleGroupSubmit}  className="bg-secondary hover:bg-accent text-white px-5 py-2 rounded-lg transition-all duration-300" >Submit Project</button>
+                    <button type="button" onClick={() => submit("group")}
+                        disabled={Boolean(submitting || submitted)} aria-busy={submitting === "group"}
+                        className="bg-secondary hover:bg-accent text-white px-5 py-2 rounded-lg transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-60">
+                        {submitting === "group" ? "Submitting…" : submitted === "group" ? "Submitted" : "Submit Project"}
+                    </button>
                 </div>
                 {groupErrors.submit && (
                     <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-2 rounded">
                         {groupErrors.submit}
                     </div>
                 )}
-                {groupProjectStatus && (
+                {submitted === "group" && (
                     <div>
                         <div className="rounded-lg bg-green-400 text-gray-900 px-4 py-2">
                             Group Project Submitted Successfully Redirecting...

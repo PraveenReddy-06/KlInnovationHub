@@ -13,6 +13,15 @@ import com.klu.model.ProjectStatus;
 
 @Repository
 public interface GroupProjectRepo extends JpaRepository<GroupProject,Integer>{
+    @Query("select p.submission.submissionFingerprint from GroupProject p "
+            + "where p.teamLead.studentId = :owner and p.submission.submissionKey = :key")
+    java.util.Optional<String> findSubmissionFingerprint(@Param("owner") Long owner, @Param("key") String key);
+
+    @Query("select p.githubUrl from GroupProject p where p.teamLead.studentId = :owner "
+            + "and p.status <> com.klu.model.ProjectStatus.REJECTED "
+            + "and (p.submission.activeRepository = :repository or p.submission.activeRepository is null)")
+    List<String> findRepositoryCandidates(@Param("owner") Long owner, @Param("repository") String repository);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from GroupProject p where p.groupProjectId = :id")
     java.util.Optional<GroupProject> findLockedById(@Param("id") Integer id);
