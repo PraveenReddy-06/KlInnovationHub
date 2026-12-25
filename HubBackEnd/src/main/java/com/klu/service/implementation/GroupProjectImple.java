@@ -53,7 +53,8 @@ public class GroupProjectImple implements GroupProjectService{
 		p.setStatus(ProjectStatus.PENDING_REVIEW);
 		groupProjectRepo.save(p);
 		notificationService.createNotification(s, s, "Your project has been submitted for review.", p.getProject_name());
-		reviewerEmailService.notifyMatchingReviewers(p.getProject_name(), p.getChoice());
+		reviewerEmailService.notifyMatchingReviewers(p.getProject_name(), p.getChoice(), p.getDescription(),
+				p.getTech1(), p.getTech2(), p.getTech3());
 		return SUBMITTED;
 	}
 

@@ -10,17 +10,20 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -121,6 +124,76 @@ class ProjectSubmissionTest {
         return mvc.perform(post(path).header("Authorization", token)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)))
                 .andReturn().getResponse().getStatus();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void reviewerInvitationIncludesSubmittedDetailsAndOnlyMatchingReviewers(boolean group) throws Exception {
+        Reviewer additionalMatch = new Reviewer();
+        additionalMatch.setUser(account(UUID.randomUUID() + "@example.test", "ROLE_REVIEWER"));
+        additionalMatch.setChoice3(category);
+        reviewers.save(additionalMatch);
+
+        Reviewer unrelated = new Reviewer();
+        unrelated.setUser(account(UUID.randomUUID() + "@example.test", "ROLE_REVIEWER"));
+        unrelated.setChoice1("unrelated-" + category);
+        reviewers.save(unrelated);
+
+        String description = "An interactive SQL study tracker.\nIncludes progress reports and practice exercises.";
+        var body = payload(group);
+        body.put("description", description);
+        body.put("tech1", "  React  ");
+        body.put("tech2", "Spring Boot");
+        body.put("tech3", "MySQL");
+        body.put("submissionKey", UUID.randomUUID());
+        assertEquals(200, submit(group, body));
+        assertEquals(200, submit(group, body)); // An identical retry must not send another invitation.
+
+        var captured = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail, times(2)).send(captured.capture());
+        String initialReviewerEmail = reviewers.findById(reviewerId).orElseThrow().getUser().getMail();
+        assertEquals(Set.of(initialReviewerEmail, additionalMatch.getUser().getMail()),
+                captured.getAllValues().stream().map(message -> message.getTo()[0]).collect(Collectors.toSet()));
+        for (SimpleMailMessage message : captured.getAllValues()) {
+            assertEquals("New Project to Review - KL Innovation Hub", message.getSubject());
+            assertNotNull(message.getText());
+            assertTrue(message.getText().contains("Project: SQL Preparation\n"));
+            assertTrue(message.getText().contains("Category: " + category + "\n"));
+            assertTrue(message.getText().contains("Technologies: React, Spring Boot, MySQL\n"));
+            assertTrue(message.getText().contains("Description:\n" + description + "\n\n"));
+            assertTrue(message.getText().contains("Please sign in to the KL Innovation Hub reviewer dashboard"));
+        }
+        assertEquals(1, notifications.findByRecipient(owner).size());
+        assertEquals(1, projects.findByStudentStudentId(owner.getStudentId()).size()
+                + groups.findByTeamLead_StudentId(owner.getStudentId()).size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void reviewerInvitationOmitsEmptyTechnologiesAndHandlesMissingDescription(boolean group) throws Exception {
+        var body = payload(group);
+        body.put("tech1", null);
+        body.put("tech2", "   ");
+        body.put("tech3", "SQL");
+        body.put("description", group ? null : "   ");
+        assertEquals(200, submit(group, body));
+
+        var captured = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail).send(captured.capture());
+        String text = captured.getValue().getText();
+        assertNotNull(text);
+        assertTrue(text.contains("Technologies: SQL\n"));
+        assertTrue(text.contains("Description:\nNot specified\n"));
+    }
+
+    @Test
+    void reviewerInvitationHandlesAllMissingTechnologies() throws Exception {
+        assertEquals(200, submit(false, payload(false)));
+        var captured = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail).send(captured.capture());
+        assertNotNull(captured.getValue().getText());
+        assertTrue(captured.getValue().getText().contains("Technologies: Not specified\n"));
+        assertTrue(captured.getValue().getText().contains("Description:\nNot specified\n"));
     }
 
     @ParameterizedTest

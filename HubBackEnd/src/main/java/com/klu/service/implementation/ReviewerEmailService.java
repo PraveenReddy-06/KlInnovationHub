@@ -1,5 +1,9 @@
 package com.klu.service.implementation;
 
+import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -22,14 +26,25 @@ public class ReviewerEmailService {
     private final JavaMailSender sender;
     private final ApplicationEventPublisher events;
 
-    record ReviewInvitation(String email, String name, String projectName, String choice) {}
+    record ReviewInvitation(String email, String name, String projectName, String choice,
+                            String technologies, String description) {}
 
-    public void notifyMatchingReviewers(String projectName, String choice) {
+    public void notifyMatchingReviewers(String projectName, String choice, String description,
+                                        String... technologies) {
         if (choice == null || choice.isBlank()) return;
+
+        String technologyList = Stream.of(technologies)
+                .filter(Objects::nonNull)
+                .map(String::strip)
+                .filter(technology -> !technology.isBlank())
+                .collect(Collectors.joining(", "));
+        String emailTechnologies = technologyList.isBlank() ? "Not specified" : technologyList;
+        String emailDescription = description == null || description.isBlank()
+                ? "Not specified" : description;
         for (Reviewer reviewer : reviewerRepo.findByChoice1OrChoice2OrChoice3(choice, choice, choice)) {
             if (reviewer.getUser() == null || reviewer.getUser().getMail() == null) continue;
             events.publishEvent(new ReviewInvitation(reviewer.getUser().getMail(),
-                    reviewer.getUser().getName(), projectName, choice));
+                    reviewer.getUser().getName(), projectName, choice, emailTechnologies, emailDescription));
         }
     }
 
@@ -42,7 +57,9 @@ public class ReviewerEmailService {
             message.setText("Hello " + invitation.name() + ",\n\n" +
                     "A new student project matching one of your selected review categories has been submitted.\n\n" +
                     "Project: " + invitation.projectName() + "\n" +
-                    "Category: " + invitation.choice() + "\n\n" +
+                    "Category: " + invitation.choice() + "\n" +
+                    "Technologies: " + invitation.technologies() + "\n\n" +
+                    "Description:\n" + invitation.description() + "\n\n" +
                     "Please sign in to the KL Innovation Hub reviewer dashboard to review it.\n\n— KL Innovation Hub");
             sender.send(message);
         } catch (RuntimeException failure) {
