@@ -2,6 +2,7 @@ package com.klu.service.implementation;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -10,7 +11,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -63,6 +66,7 @@ class ProjectResubmissionTest {
         Project p = project();
         long publishedBefore = activities.count();
         reviews.requestProjectChanges(p.getProjectId(), feedback());
+        assertRevisionEmail("Fixture");
         assertEquals(publishedBefore, activities.count());
         Project waiting = projects.findById(p.getProjectId()).orElseThrow();
         assertEquals(ProjectStatus.RESUBMIT, waiting.getStatus());
@@ -109,6 +113,7 @@ class ProjectResubmissionTest {
         Integer id = p.getGroupProjectId();
         long publishedBefore = activities.count();
         reviews.requestGroupProjectChanges(id, feedback());
+        assertRevisionEmail("Group fixture");
         assertEquals(publishedBefore, activities.count());
         assertTrue(group.getMyPendingProjects().stream().anyMatch(x -> x.getGroupProjectId().equals(id)));
         assertTrue(group.getAllProjects().stream().noneMatch(x -> x.getGroupProjectId().equals(id)));
@@ -210,9 +215,28 @@ class ProjectResubmissionTest {
     }
     private Reviewer reviewer() {
         UserSignUp user = new UserSignUp(); user.setMail(UUID.randomUUID() + "@example.test");
+        user.setName("Dr. Example");
         user = users.save(user);
-        Reviewer r = new Reviewer(); r.setUser(user); return reviewers.save(r);
+        Reviewer r = new Reviewer(); r.setUser(user);
+        r.setDesignation("Associate Professor");
+        r.setDepartment("Computer Science and Engineering");
+        return reviewers.save(r);
     }
+    private void assertRevisionEmail(String projectName) {
+        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail).send(captor.capture());
+        SimpleMailMessage message = captor.getValue();
+        assertArrayEquals(new String[]{owner.getStudentEmail()}, message.getTo());
+        assertEquals("Project changes requested • KL Innovation Hub", message.getSubject());
+        assertTrue(message.getText().contains("Changes were requested for " + projectName + "."));
+        assertTrue(message.getText().contains("Reviewer feedback:\nAdd setup instructions"));
+        assertTrue(message.getText().contains("Name: " + faculty.getUser().getName() + "\n"));
+        assertTrue(message.getText().contains("Email: " + faculty.getUser().getMail() + "\n"));
+        assertTrue(message.getText().contains("Designation: " + faculty.getDesignation() + "\n"));
+        assertTrue(message.getText().contains("Department: " + faculty.getDepartment() + "\n"));
+        assertTrue(message.getText().contains("Open your profile to update and resubmit to the same reviewer."));
+    }
+
     private ReviewFeedbackDto feedback() {
         ReviewFeedbackDto dto = new ReviewFeedbackDto(); dto.setFeedback("Add setup instructions"); return dto;
     }

@@ -161,7 +161,7 @@ public class ReviewerReviewImple implements ReviewerReviewService {
             activityService.createActivity(project.getStudent(), "PROJECT_CREATED", project.getProjectName());
         }
         sendDecisionNotification(project.getStudent(), project.getProjectName(), newStatus, feedback,
-                project.getChoice(), project.getDescription(), project.getLiveUrl(), project.getGithubUrl());
+                project.getChoice(), project.getDescription(), project.getLiveUrl(), project.getGithubUrl(), reviewer);
         return newStatus == ProjectStatus.RESUBMIT ? "Changes requested successfully"
                 : "Project " + newStatus.name().toLowerCase() + " successfully";
     }
@@ -186,7 +186,7 @@ public class ReviewerReviewImple implements ReviewerReviewService {
             activityService.createActivity(project.getTeamLead(), "GROUP_PROJECT_CREATED", project.getProject_name());
         }
         sendDecisionNotification(project.getTeamLead(), project.getProject_name(), newStatus, feedback,
-                project.getChoice(), project.getDescription(), project.getLiveUrl(), project.getGithubUrl());
+                project.getChoice(), project.getDescription(), project.getLiveUrl(), project.getGithubUrl(), reviewer);
         return newStatus == ProjectStatus.RESUBMIT ? "Changes requested successfully"
                 : "Group project " + newStatus.name().toLowerCase() + " successfully";
     }
@@ -212,14 +212,20 @@ public class ReviewerReviewImple implements ReviewerReviewService {
 
     private void sendDecisionNotification(Student student, String projectName,
             ProjectStatus status, String feedback, String choice, String description,
-            String liveUrl, String githubUrl) {
+            String liveUrl, String githubUrl, Reviewer reviewer) {
         if (status == ProjectStatus.RESUBMIT) {
             notificationService.createNotification(student, student,
                     "Changes requested. Open your profile to read the feedback, update and resubmit your project.", projectName);
             SimpleMailMessage revisionMail = new SimpleMailMessage();
             revisionMail.setTo(student.getStudentEmail());
             revisionMail.setSubject("Project changes requested • KL Innovation Hub");
-            revisionMail.setText("Changes were requested for " + projectName + ".\n\n" + feedback
+            revisionMail.setText("Changes were requested for " + projectName + ".\n\n"
+                    + "Reviewer feedback:\n" + feedback
+                    + "\n\nReviewer details:\n"
+                    + "Name: " + reviewerDetail(reviewer.getUser().getName()) + "\n"
+                    + "Email: " + reviewerDetail(reviewer.getUser().getMail()) + "\n"
+                    + "Designation: " + reviewerDetail(reviewer.getDesignation()) + "\n"
+                    + "Department: " + reviewerDetail(reviewer.getDepartment())
                     + "\n\nOpen your profile to update and resubmit to the same reviewer.");
             sender.send(revisionMail);
             return;
@@ -238,6 +244,10 @@ public class ReviewerReviewImple implements ReviewerReviewService {
         }
     }
     
+    private String reviewerDetail(String value) {
+        return value == null || value.isBlank() ? "Not provided" : value;
+    }
+
     private void sendInterestedDomainEmails(String projectName, String choice, Long submitterStudentId, String submitterName,
             String description) {
         if (choice == null || choice.isBlank()) return;
