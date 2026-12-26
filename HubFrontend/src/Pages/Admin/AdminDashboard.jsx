@@ -5,6 +5,7 @@ import { ShieldCheck,Users,Clock3,RefreshCw,Search,Inbox,Loader2,Mail,Building2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import adminAxiosInstance from "../../Api/adminAxiosInstance";
+import ProjectResubmissions from "./components/ProjectResubmissions";
 import {getPendingReports,ignoreReport,deleteReportedContent,} from "../../Api/adminReportApi";
 
 const AdminDashboard = () => {
@@ -210,6 +211,9 @@ const AdminDashboard = () => {
               <p className="text-sm uppercase tracking-[0.18em] text-white font-semibold">Administration</p>
               <h1 className="mt-2 text-3xl sm:text-4xl font-black text-gray-300">Reviewer Applications</h1>
               <p className="mt-2 text-black max-w-2xl">Review and manage faculty applications for Project Reviewer access.</p>
+              <a href="#project-resubmissions" className="inline-flex mt-3 text-sm font-semibold text-white underline underline-offset-4 hover:text-gray-200">
+                View project resubmissions
+              </a>
             </div>
 
             <button
@@ -261,6 +265,8 @@ const AdminDashboard = () => {
             ))}
           </div>
         )}
+
+        <ProjectResubmissions />
 
         <section className="mt-12">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">

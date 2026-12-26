@@ -45,6 +45,7 @@ public class SecurityConfig {
                         		"/reviewer/review/top-three",
                         		"/public/analytics").permitAll()
                         .requestMatchers("/admin/reviewers/**","/admin/reports/**").hasRole("ADMIN")
+                        .requestMatchers("/admin/projects/resubmissions").hasRole("ADMIN")
                         .requestMatchers(
                         		"/reviewer/projects/pending/**", 
                         		"/reviewer/groupProjects/pending/**",

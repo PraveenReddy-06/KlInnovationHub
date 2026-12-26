@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -84,6 +85,8 @@ class AuthenticationSecurityTest {
 
         String oldSession = token("/mail/login", email, PASSWORD);
         allowed("/project/my-pending", oldSession);
+        mvc.perform(get("/admin/projects/resubmissions").header("Authorization", "Bearer " + oldSession))
+                .andExpect(status().isForbidden());
         String proof = recoveryProof("/mail", email);
         assertFalse(body(resetPassword("/mail", email, "a".repeat(43))).equals("Password Updated Successfully"));
         assertEquals("Password Updated Successfully", body(resetPassword("/mail", email, proof)));
@@ -105,6 +108,8 @@ class AuthenticationSecurityTest {
 
         String oldSession = token("/reviewer/login", email, PASSWORD);
         allowed("/reviewer/projects/pending", oldSession);
+        mvc.perform(get("/admin/projects/resubmissions").header("Authorization", "Bearer " + oldSession))
+                .andExpect(status().isForbidden());
         requestRecovery("/mail", email);
         verifyNoInteractions(mail);
         String proof = recoveryProof("/reviewer", email);
@@ -166,6 +171,10 @@ class AuthenticationSecurityTest {
                 principal, null, principal.getAuthorities()));
         mvc.perform(get("/admin/reviewers/requests").header("Authorization", "Bearer " + passwordOnly))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin/projects/resubmissions"))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(get("/admin/projects/resubmissions").header("Authorization", "Bearer " + passwordOnly))
+                .andExpect(status().isUnauthorized());
 
         for (int i = 0; i < 5; i++) {
             assertTrue(login("/admin/login", ADMIN_EMAIL, PASSWORD).path("token").isNull());
@@ -180,6 +189,9 @@ class AuthenticationSecurityTest {
         String adminToken = jsonBody(postJson("/admin/login", form)).path("token").asText(null);
         assertTrue(adminToken != null && !adminToken.isBlank());
         allowed("/admin/reviewers/requests", adminToken);
+        mvc.perform(get("/admin/projects/resubmissions").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
         assertTrue(jsonBody(postJson("/admin/login", form)).path("token").isNull());
     }
 
