@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.klu.exception.ForbiddenException;
 import com.klu.dto.GroupProjectSubmitDto;
 import com.klu.model.GroupProject;
+import com.klu.model.SubmissionMetadata;
 import com.klu.model.Student;
 import com.klu.service.CurrentUserService;
 import com.klu.service.implementation.GroupProjectImple;
@@ -38,6 +39,7 @@ public class GroupProjectController {
         GroupProject p = new GroupProject();
         p.setProject_name(request.getProject_name());
         p.setDescription(request.getDescription());
+        p.setSubmission(SubmissionMetadata.from(request.getSubmissionKey(), request));
         p.setGithubUrl(request.getGithubUrl());
         p.setLiveUrl(request.getLiveUrl());
         p.setChoice(request.getChoice());

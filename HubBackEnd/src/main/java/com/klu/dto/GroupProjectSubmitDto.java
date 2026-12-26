@@ -15,6 +15,7 @@ public class GroupProjectSubmitDto {
 
     private String project_name;
     private String description;
+    private java.util.UUID submissionKey;
     @Pattern(regexp = "^(https://)?(www\\.)?github\\.com/.*$", message = "Must be a valid GitHub URL")
     private String githubUrl;
     private String liveUrl;

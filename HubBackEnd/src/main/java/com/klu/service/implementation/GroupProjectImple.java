@@ -1,6 +1,5 @@
 package com.klu.service.implementation;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -12,22 +11,24 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.klu.exception.ForbiddenException;
 import com.klu.exception.ResourceNotFoundException;
-import com.klu.exception.SubmissionCooldownException;
 import com.klu.model.GroupProject;
 import com.klu.model.ProjectStatus;
 import com.klu.model.Student;
+import com.klu.model.SubmissionMetadata;
 import com.klu.repository.GroupProjectRepo;
 import com.klu.repository.StudentRepo;
 import com.klu.service.ActivityService;
 import com.klu.service.CurrentUserService;
 import com.klu.service.GroupProjectService;
 import com.klu.service.NotificationService;
+import com.klu.service.ProjectSubmissionGuard;
 
 @Service
 public class GroupProjectImple implements GroupProjectService{
 
-	private static final long SUBMISSION_COOLDOWN_HOURS = 3;
+	private static final String SUBMITTED = "Group Project Submitted Sucessfully";
 
+	@Autowired ProjectSubmissionGuard submissionGuard;
 	@Autowired GroupProjectRepo groupProjectRepo;
 	@Autowired StudentRepo studentRepo;
 	@Autowired CurrentUserService currentUser;
@@ -39,24 +40,10 @@ public class GroupProjectImple implements GroupProjectService{
 	@Override
 	@Transactional
 	public String SubmitGroupProject(GroupProject p,Long teamLeadId) {
-		Student s = studentRepo.findLockedByStudentId(teamLeadId)
-				.orElseThrow(() -> new ResourceNotFoundException("Team Lead Id do not found"));
-
-			LocalDateTime now = LocalDateTime.now();
-			if (s.getLastProjectSubmissionAt() != null) {
-				long elapsedMinutes = Duration.between(s.getLastProjectSubmissionAt(), now).toMinutes();
-				if (elapsedMinutes < SUBMISSION_COOLDOWN_HOURS * 60) {
-					long remainingMinutes = SUBMISSION_COOLDOWN_HOURS * 60 - elapsedMinutes;
-					long remainingHours = remainingMinutes / 60;
-					long remainingMins = remainingMinutes % 60;
-					throw new SubmissionCooldownException(
-							"Please wait " + remainingHours + " hour(s) and " + remainingMins
-							+ " minute(s) before submitting another project."
-					);
-				}
-			}
-			s.setLastProjectSubmissionAt(now);
-			studentRepo.save(s);
+		if (p.getSubmission() == null) p.setSubmission(new SubmissionMetadata());
+		var claim = submissionGuard.claim(teamLeadId, p.getGithubUrl(), p.getSubmission(), true);
+		if (claim.isEmpty()) return SUBMITTED;
+		Student s = claim.get();
 
 		if (p.getStudentList() != null) {
 			List<Student> managedStudents = p.getStudentList().stream().map((Student student) -> studentRepo.findById(student.getStudentId()).orElseThrow(() -> new ResourceNotFoundException("Student not found: " + student.getStudentId()))).collect(Collectors.toList());
@@ -66,8 +53,9 @@ public class GroupProjectImple implements GroupProjectService{
 		p.setStatus(ProjectStatus.PENDING_REVIEW);
 		groupProjectRepo.save(p);
 		notificationService.createNotification(s, s, "Your project has been submitted for review.", p.getProject_name());
-		reviewerEmailService.notifyMatchingReviewers(p.getProject_name(), p.getChoice());
-		return "Group Project Submitted Sucessfully";
+		reviewerEmailService.notifyMatchingReviewers(p.getProject_name(), p.getChoice(), p.getDescription(),
+				p.getTech1(), p.getTech2(), p.getTech3());
+		return SUBMITTED;
 	}
 
 	@Override public List<GroupProject> getLatestGroupSubmissions() { return groupProjectRepo.findTop5ByStatusOrderByGroupProjectIdDesc(ProjectStatus.APPROVED); }
@@ -104,7 +92,7 @@ public class GroupProjectImple implements GroupProjectService{
 	            .filter(project -> project.getStatus() == ProjectStatus.PENDING_REVIEW || project.getStatus() == ProjectStatus.RESUBMIT)
 	            .collect(Collectors.toList());
 	}
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public String resubmitProject(Integer id, com.klu.dto.ProjectResubmitDto request) {
         GroupProject project = groupProjectRepo.findLockedById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
@@ -114,6 +102,8 @@ public class GroupProjectImple implements GroupProjectService{
         if (project.getStatus() != ProjectStatus.RESUBMIT || project.getAssignedReviewerId() == null) {
             throw new com.klu.exception.ConflictException("This project is not awaiting resubmission");
         }
+        submissionGuard.checkRevisionUrl(project.getTeamLead().getStudentId(),
+                project.getGithubUrl(), request.getGithubUrl());
         project.setProject_name(request.getProjectName());
         project.setDescription(request.getDescription());
         project.setGithubUrl(request.getGithubUrl());

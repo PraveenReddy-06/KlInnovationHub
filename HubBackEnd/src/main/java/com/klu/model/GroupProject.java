@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -18,8 +19,10 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -30,7 +33,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name="groupProject")
+@Table(name="groupProject", uniqueConstraints = {
+    @UniqueConstraint(name = "uk_group_project_request", columnNames = {"team_lead", "submission_key"}),
+    @UniqueConstraint(name = "uk_group_project_repository", columnNames = {"team_lead", "active_repository"})
+})
 public class GroupProject {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -80,6 +86,16 @@ public class GroupProject {
     @lombok.EqualsAndHashCode.Exclude
     @OneToMany(mappedBy = "groupProject", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProjectReview> reviews;
+
+    @JsonIgnore
+    @Embedded
+    private SubmissionMetadata submission;
+
+    @PreUpdate
+    private void updateRepositoryKey() {
+        // Legacy projects can contain duplicates. Leave their new columns null.
+        if (submission != null) submission.updateRepository(status, githubUrl);
+    }
 
     private Integer assignedReviewerId;
 

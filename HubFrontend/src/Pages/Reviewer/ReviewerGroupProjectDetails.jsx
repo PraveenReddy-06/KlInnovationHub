@@ -25,7 +25,7 @@ const ReviewerGroupProjectDetails = () => {
       const foundProject = response.data?.find((item) => String(item.groupProjectId) === String(groupProjectId));
 
       if (!foundProject) {
-        toast.error("Group project is no longer pending");
+        toast.error("Group project link is invalid or the project is no longer available for review.");
         navigate("/reviewer/projects");
         return;
       }

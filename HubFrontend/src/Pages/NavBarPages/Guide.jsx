@@ -1,10 +1,13 @@
 import Navbar from "../../Components/Navbar";
+import ReviewerNavbar from "../Reviewer/ReviewerNavbar";
 import { useEffect, useState } from "react";
 import PublicPlatformStats from "../../Components/PublicPlatformStats";
+import ReviewerFeedback from "../../Components/ReviewerFeedback";
 import axios from "axios";
 import projectReviewFlow from '/ProjectReviewFlow.png';
 
 export default function Guide() {
+  const isReviewer = !!localStorage.getItem("reviewerToken");
 
   const [topReviewers, setTopReviewers] = useState([]);
   const [reviewersLoading, setReviewersLoading] = useState(true);
@@ -47,8 +50,9 @@ export default function Guide() {
 
   return (
     <div className="min-h-screen bg-primary">
-      <Navbar />
+      {isReviewer ? <ReviewerNavbar /> : <Navbar />}
 
+      <ReviewerFeedback isReviewer={isReviewer} />
       <PublicPlatformStats />
       <section className="p-15 bg-cream">
         <div className="mb-5">

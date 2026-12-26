@@ -153,6 +153,7 @@ Students can:
   - [Reviewing Projects](#reviewing-projects)
   - [Review History](#review-history)
   - [Admin Reviewer Management](#admin-reviewer-management)
+  - [Admin Project Resubmission Tracking](#admin-project-resubmission-tracking)
 
 - [Project Review Workflow](#project-review-workflow)
 - [Reviewer Application Workflow](#reviewer-application-workflow)
@@ -220,7 +221,7 @@ Students can:
 - Student and faculty/reviewer onboarding flows
 - Faculty reviewer application and admin approval workflow
 - Structured review workflow for solo and group projects
-- Approve or reject projects with reviewer feedback
+- Approve, reject, or request changes to projects with reviewer feedback
 - Reviewer review history and project decision tracking
 - Email and in-app notifications for project review decisions
 - Team collaboration system
@@ -290,8 +291,8 @@ The platform currently supports three roles.
 | Role | Responsibility |
 |------|----------------|
 | **Student** | Create, submit, discover, collaborate, discuss, and follow others |
-| **Reviewer** | Review pending projects, provide feedback, discuss, and approve/reject submissions |
-| **Admin** | Manage reviewer applications and approve/reject reviewer access, review reported content |
+| **Reviewer** | Review pending projects, provide feedback, discuss, approve/reject submissions, and request changes |
+| **Admin** | Manage reviewer applications, track active project resubmissions, and review reported content |
 
 ### Student
 
@@ -431,7 +432,17 @@ Students can publish projects with detailed information.
 ### Project Visibility
 
 New projects are submitted with:
-PENDING_REVIEW
+`PENDING_REVIEW`
+
+### Submission Safety & Duplicate Prevention
+
+Solo and group project submissions share a three-hour cooldown per submitting student. For group projects, only the team lead consumes the cooldown.
+
+- Idempotent submission keys allow an unchanged request to be retried without creating another project, notification, or reviewer invitation.
+- Database locking and cross-project checks protect against simultaneous submissions and duplicate active GitHub repository URLs across solo and group projects. Per-table unique constraints provide an additional safeguard.
+- Resubmitting an existing project preserves its ownership and reviewer assignment without consuming the new-project cooldown.
+
+See [project submission safeguards](docs/project-submission.md) for retry behavior, database requirements, and deployment instructions.
 
 ### Group Projects
 
@@ -565,7 +576,7 @@ The platform includes a dedicated about page for new users.
 - Collaboration process
 - Best practices
 - developer details
-
+- Reviewer Perspectives: a public section where visitors can read faculty feedback about the platform, including reviewer names and designations. Approved reviewers can post or update one feedback entry of up to 500 characters.
 
 ## Faculty Project Review
 
@@ -659,6 +670,17 @@ Administrators manage faculty reviewer applications.
 
 Reviewer accounts cannot directly access the reviewer platform until the application has been approved.
 
+## Admin Project Resubmission Tracking
+
+The admin dashboard includes a read-only view of active solo and group project revisions.
+
+- **Awaiting student changes:** the reviewer has requested changes and the project is in `RESUBMIT`.
+- **Resubmitted — awaiting reviewer:** the student or team lead has resubmitted the project, which returns to `PENDING_REVIEW` with the original assigned reviewer.
+- Administrators can view the project name and ID, student or team lead, reviewer identity and contact details, reviewer feedback, and the dates of the change request and resubmission.
+- Search, stage filters, counts, pagination, and refresh help administrators monitor active revisions. New first-time submissions and completed reviews are excluded.
+
+The endpoint is accessible only to authenticated administrators. It does not change project status, reviewer assignment, or the review workflow.
+
 ---
 
 # Project Review Workflow
@@ -684,18 +706,26 @@ G --> H[Reviewer Reviews Project]
 H --> I{Reviewer Decision}
 
 I -->|Approve| J[APPROVED]
-I -->|Reject| K[Faculty Provides Feedback]
+I -->|Reject| K[REJECTED]
+I -->|Request changes| O[RESUBMIT]
 
 J --> L[Students Interested in Domain Receive Email]
 L --> M[Project Appears on Dashboard]
 M --> N[Project Open for Discussion]
 
-K --> O[Feedback Sent to Submitted Student]
-O --> P[Student Resubmits Project]
-P --> E
+K --> R[Student Receives Rejection Feedback]
+
+O --> P[Student Receives Revision Feedback]
+P --> T[Student or Team Lead Edits and Resubmits]
+T --> V[PENDING_REVIEW: Same Reviewer]
+V --> H
 
 H --> Q[Review History]
 ```
+
+New-project invitations to matching reviewers include the project description and technologies and are sent on a best-effort basis after the submission commits. Request-change emails include the feedback together with the reviewer’s name, email address, designation, and department.
+
+See [project resubmission workflow](docs/project-resubmission.md) for further details.
 
 ---
 
@@ -744,13 +774,14 @@ I --> k[ReApply after 15 Days]
 | Activity Feed | Community activity |
 | Follow System | Student connections |
 | Search & Discovery | Project and student discovery |
-| About | Platform Visibility |
+| About | Platform visibility and public reviewer perspectives |
 | Reviewer Onboarding | Faculty reviewer registration |
 | Reviewer Authentication | Reviewer login and password recovery |
 | Reviewer Workspace | Pending project review |
 | Review History | Review decisions and feedback |
 | Admin Authentication | Admin login |
 | Admin Reviewer Management | Reviewer approval and rejection |
+| Admin Project Resubmissions | Read-only tracking of active project revisions |
 
 ---
 
@@ -1120,9 +1151,11 @@ The backend exposes REST APIs organized into dedicated modules.
 | Leaderboard | Rankings |
 | Likes | Project engagement |
 | Reviewer Projects | Pending project retrieval |
-| Reviewer Review | Approve/reject projects |
+| Reviewer Review | Approve, reject, or request changes to projects |
 | Reviewer History | Review history |
 | Admin Reviewers | Reviewer application management |
+| Reviewer Feedback | Public feedback listing and reviewer-only feedback management |
+| Admin Project Resubmissions | Admin-only `GET /admin/projects/resubmissions` |
 
 ---
 
@@ -1151,11 +1184,13 @@ activity
 reviewer
 reviewer_request
 project_review
+reviewer_feedback
 ```
 
 ### Project status
 ```text
 PENDING_REVIEW
+RESUBMIT
 APPROVED
 REJECTED
 ```
@@ -1327,6 +1362,13 @@ DB_USERNAME=your_username
 DB_PASSWORD=your_password
 ```
 
+When upgrading an existing database, back it up and inspect the schema before applying missing objects from the following migrations:
+
+- [Project submission safeguards](HubBackEnd/db/project-submission.sql)
+- [Reviewer perspectives](HubBackEnd/db/reviewer-feedback.sql)
+
+Apply the required schema changes before deploying the updated backend. Skip columns, indexes, or tables already present. Admin resubmission tracking uses existing revision metadata and requires no additional schema changes.
+
 ## Environment Variables
 Sensitive credentials should not be committed to GitHub.
 ### Database
@@ -1435,7 +1477,6 @@ Potential future improvements include:
 
 - Detailed review criteria
 - Student review feedback history
-- Project resubmission workflow
 - Advanced admin management
 - Richer faculty-student guidance
 - Project analytics

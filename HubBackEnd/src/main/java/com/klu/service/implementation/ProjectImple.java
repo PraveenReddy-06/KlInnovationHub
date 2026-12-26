@@ -1,6 +1,5 @@
 package com.klu.service.implementation;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -12,24 +11,24 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.klu.exception.ForbiddenException;
 import com.klu.exception.ResourceNotFoundException;
-import com.klu.exception.SubmissionCooldownException;
 import com.klu.model.Project;
 import com.klu.model.ProjectStatus;
 import com.klu.model.Student;
+import com.klu.model.SubmissionMetadata;
 import com.klu.repository.ProjectRepo;
 import com.klu.repository.ReviewerRepo;
-import com.klu.repository.StudentRepo;
 import com.klu.service.ActivityService;
 import com.klu.service.CurrentUserService;
 import com.klu.service.NotificationService;
+import com.klu.service.ProjectSubmissionGuard;
 
 @Service
 public class ProjectImple implements com.klu.service.ProjectService {
 
-	private static final long SUBMISSION_COOLDOWN_HOURS = 3;
+	private static final String SUBMITTED = "Project Submitted Sucessfully";
 
+	@Autowired ProjectSubmissionGuard submissionGuard;
 	@Autowired ProjectRepo projectRepo;
-	@Autowired StudentRepo studentRepo;
 	@Autowired CurrentUserService currentUser;
 	@Autowired com.klu.service.CurrentReviewerService currentReviewer;
 	@Autowired ActivityService activityService;
@@ -40,31 +39,18 @@ public class ProjectImple implements com.klu.service.ProjectService {
 	@Override
 	@Transactional
 	public String SubmitProject(Project p, Long id) {
-		Student student = studentRepo.findLockedByStudentId(id)
-				.orElseThrow(() -> new ResourceNotFoundException("Student not found"));
-
-			LocalDateTime now = LocalDateTime.now();
-			if (student.getLastProjectSubmissionAt() != null) {
-				long elapsedMinutes = Duration.between(student.getLastProjectSubmissionAt(), now).toMinutes();
-				if (elapsedMinutes < SUBMISSION_COOLDOWN_HOURS * 60) {
-					long remainingMinutes = SUBMISSION_COOLDOWN_HOURS * 60 - elapsedMinutes;
-					long remainingHours = remainingMinutes / 60;
-					long remainingMins = remainingMinutes % 60;
-					throw new SubmissionCooldownException(
-							"Please wait " + remainingHours + " hour(s) and " + remainingMins
-							+ " minute(s) before submitting another project."
-					);
-				}
-			}
-			student.setLastProjectSubmissionAt(now);
-			studentRepo.save(student);
+		if (p.getSubmission() == null) p.setSubmission(new SubmissionMetadata());
+		var claim = submissionGuard.claim(id, p.getGithubUrl(), p.getSubmission(), false);
+		if (claim.isEmpty()) return SUBMITTED;
+		Student student = claim.get();
 
 		p.setStudent(student);
 		p.setStatus(ProjectStatus.PENDING_REVIEW);
 		projectRepo.save(p);
 		notificationService.createNotification(student, student, "Your project has been submitted for review.", p.getProjectName());
-		reviewerEmailService.notifyMatchingReviewers(p.getProjectName(), p.getChoice());
-		return "Project Submitted Sucessfully";
+		reviewerEmailService.notifyMatchingReviewers(p.getProjectName(), p.getChoice(), p.getDescription(),
+				p.getTech1(), p.getTech2(), p.getTech3());
+		return SUBMITTED;
 	}
 
 	@Override public List<Project> getLatestSubmissions() { return projectRepo.findTop5ByStatusOrderByProjectIdDesc(ProjectStatus.APPROVED); }
@@ -103,7 +89,7 @@ public class ProjectImple implements com.klu.service.ProjectService {
 	            .filter(project -> project.getStatus() == ProjectStatus.PENDING_REVIEW || project.getStatus() == ProjectStatus.RESUBMIT)
 	            .collect(Collectors.toList());
 	}
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public String resubmitProject(Integer id, com.klu.dto.ProjectResubmitDto request) {
         Project project = projectRepo.findLockedById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
@@ -113,6 +99,8 @@ public class ProjectImple implements com.klu.service.ProjectService {
         if (project.getStatus() != ProjectStatus.RESUBMIT || project.getAssignedReviewerId() == null) {
             throw new com.klu.exception.ConflictException("This project is not awaiting resubmission");
         }
+        submissionGuard.checkRevisionUrl(project.getStudent().getStudentId(),
+                project.getGithubUrl(), request.getGithubUrl());
         project.setProjectName(request.getProjectName());
         project.setDescription(request.getDescription());
         project.setGithubUrl(request.getGithubUrl());

@@ -25,7 +25,7 @@ const ReviewerProjectDetails = () => {
       const foundProject = response.data?.find((item) => String(item.projectId) === String(projectId));
 
       if (!foundProject) {
-        toast.error("Project is no longer pending");
+        toast.error("Project link is invalid or the project is no longer available for review.");
         navigate("/reviewer/projects");
         return;
       }

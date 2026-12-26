@@ -45,13 +45,16 @@ public class SecurityConfig {
                         		"/reviewer/review/top-three",
                         		"/public/analytics").permitAll()
                         .requestMatchers("/admin/reviewers/**","/admin/reports/**").hasRole("ADMIN")
+                        .requestMatchers("/admin/projects/resubmissions").hasRole("ADMIN")
                         .requestMatchers(
                         		"/reviewer/projects/pending/**", 
                         		"/reviewer/groupProjects/pending/**",
                         		"/reviewer/projects/recommended/**", 
                         		"/reviewer/groupProjects/recommended/**",
+                                "/reviewer/feedback/me",
                         		"/reviewer/review/**").hasRole("REVIEWER")
                         .requestMatchers(HttpMethod.GET, 
+                                "/public/reviewer-feedback",
                         		"/project/all", 
                         		"/project/latest",
                         		"/groupProject/all", 
